@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuse commits whose tiles are stale or rendered-but-unstaged (see scripts/tiles_stamp.py).
+# Enable once per clone:  git config core.hooksPath .githooks
+exec python3 scripts/tiles_stamp.py --staged

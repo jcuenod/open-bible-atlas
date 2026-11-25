@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Explore the places mentioned in the Bible on an interactive relief map of the ancient world.">
+<title>Open Bible Atlas</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/leaflet.js" defer></script>
+<script src="data.js" defer></script>
+<script src="refs.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<!-- Icons: Lucide (ISC). -->
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+  <symbol id="i-frame" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle class="frame-dot" cx="12" cy="12" r="2.4"/></symbol>
+</svg>
+
+<main class="app" id="app" aria-label="Open Bible Atlas">
+  <p class="sr-only" id="status" role="status"></p>
+  <aside class="sidebar" id="panel" aria-label="Passage and places" hidden>
+    <!-- What is left of the panel when it is collapsed. -->
+    <div class="rail">
+      <button class="btn btn-ghost btn-icon" id="expand" type="button" title="Show the panel (Ctrl+B)" aria-label="Show the panel" aria-expanded="false" aria-controls="sidebar-body">
+        <svg class="icon"><use href="#i-panel"/></svg>
+      </button>
+      <button class="btn btn-ghost btn-icon" id="rail-search" type="button" title="Search (/)" aria-label="Search for a passage or place">
+        <svg class="icon"><use href="#i-search"/></svg>
+      </button>
+      <span class="rail-title" id="rail-title" aria-hidden="true"></span>
+    </div>
+
+    <div class="sidebar-body" id="sidebar-body">
+    <div class="panel-head" id="panel-head" hidden>
+      <div class="brand" data-chrome hidden>
+        <span class="atlas-mark" aria-hidden="true"></span>
+        <h1>Open Bible Atlas</h1>
+      </div>
+      <div class="share" data-chrome hidden>
+        <button class="btn btn-ghost btn-icon" id="open-share" type="button" title="Share" aria-label="Share" aria-haspopup="menu" aria-expanded="false" aria-controls="share-menu">
+          <svg class="icon"><use href="#i-share"/></svg>
+        </button>
+        <div class="popover menu share-menu" id="share-menu" role="menu" aria-label="Share" hidden>
+          <button class="menu-item" id="copy-link" type="button" role="menuitem"><svg class="icon"><use href="#i-link"/></svg><span class="menu-name">Copy link</span></button>
+          <button class="menu-item" id="native-share" type="button" role="menuitem" hidden><svg class="icon"><use href="#i-send"/></svg><span class="menu-name">Share…</span></button>
+          <div class="menu-separator" role="presentation"></div>
+          <button class="menu-item" id="open-embed" type="button" role="menuitem" aria-haspopup="dialog"><svg class="icon"><use href="#i-code"/></svg><span class="menu-name">Embed on a website…</span></button>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-icon collapse" id="collapse" type="button" title="Hide the panel (Ctrl+B)" aria-label="Hide the panel" aria-expanded="true" aria-controls="sidebar-body">
+        <svg class="icon"><use href="#i-panel"/></svg>
+      </button>
+
+      <form class="search" id="passage-form" role="search" aria-label="Find a passage or place" data-control="passage" hidden>
+        <svg class="icon search-icon"><use href="#i-search"/></svg>
+        <input id="ref" name="ref" type="text" role="combobox" placeholder="Passage or place" autocomplete="off"
+          autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"
+          aria-label="Bible passage or place" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
+        <button class="btn btn-ghost btn-icon btn-xs" id="clear-ref" type="button" title="Clear passage" aria-label="Clear passage" hidden>
+          <svg class="icon"><use href="#i-x"/></svg>
+        </button>
+        <kbd class="kbd" id="ref-hint" aria-hidden="true">/</kbd>
+        <div class="popover suggestions" id="suggestions" role="listbox" aria-label="Suggestions" hidden></div>
+      </form>
+
+      <div class="period" data-control="period" hidden>
+        <button class="select-trigger" id="era-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="era-menu">
+          <span class="period-label">Period</span>
+          <span class="period-value" id="era-value"></span>
+          <span class="badge" id="era-auto">Auto</span>
+          <span class="period-dates" id="era-dates"></span>
+          <svg class="icon"><use href="#i-sort"/></svg>
+        </button>
+        <div class="popover menu" id="era-menu" role="listbox" aria-label="Historical period" hidden></div>
+      </div>
+    </div>
+
+    <section class="places" id="places" aria-labelledby="places-title" hidden>
+      <button class="sheet-handle" id="sheet-toggle" type="button" aria-expanded="false" aria-controls="places-body" aria-label="Show the list"></button>
+      <header class="places-head" id="places-head" data-control="passage" hidden>
+        <h2 id="places-title">Places</h2>
+        <span class="places-count" id="places-count"></span>
+        <div class="segmented" id="sort" role="group" aria-label="Order of the list" hidden>
+          <button type="button" data-sort="order" aria-pressed="true" title="Order of first mention in the passage">In order</button>
+          <button type="button" data-sort="name" aria-pressed="false" title="Alphabetical">A–Z</button>
+        </div>
+      </header>
+      <div class="places-body" id="places-body">
+        <div class="places-inner">
+          <div class="places-scroll">
+            <ul class="place-list" id="places-list" data-control="passage" hidden></ul>
+            <div class="empty" id="places-empty" data-control="passage" hidden>
+              <p id="empty-text"></p>
+              <div class="chips" id="examples" aria-label="Example passages"></div>
+            </div>
+          </div>
+          <ul class="legend" data-control="legend" aria-label="Map key" hidden>
+            <li><span class="glyph kind-S" aria-hidden="true"></span>In passage</li>
+            <li><span class="glyph is-context" aria-hidden="true"></span>Other place</li>
+            <li><span class="glyph is-uncertain" aria-hidden="true"></span>Uncertain <span class="legend-q">?</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    </div>
+  </aside>
+
+  <div class="stage">
+  <div id="map" role="region" aria-label="Interactive relief map"></div>
+  <div class="map-ui">
+    <div class="scale-bar" data-control="scale" role="img" hidden>
+      <div class="scale-row"><span class="scale-line"></span><span class="scale-label"></span></div>
+      <div class="scale-row"><span class="scale-line"></span><span class="scale-label"></span></div>
+    </div>
+
+    <div class="map-tools" data-control="zoom" hidden>
+      <div class="btn-group btn-group-vertical" role="group" aria-label="Map zoom">
+        <button class="btn btn-outline btn-icon" id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">
+          <svg class="icon"><use href="#i-plus"/></svg>
+        </button>
+        <button class="btn btn-outline btn-icon" id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out">
+          <svg class="icon"><use href="#i-minus"/></svg>
+        </button>
+      </div>
+      <button class="btn btn-outline btn-icon" id="reset-view" type="button" title="Fit the passage" aria-label="Reset map view">
+        <svg class="icon"><use href="#i-frame"/></svg>
+      </button>
+    </div>
+
+    <div class="map-corner">
+      <div class="credits" id="credits">
+        <button class="credit-more" id="open-sources" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="sources">
+          <svg class="icon"><use href="#i-info"/></svg><span>Sources</span>
+        </button>
+        <div class="popover sources" id="sources" role="dialog" aria-label="Map sources" hidden>
+          <h2>Map sources</h2>
+          <dl>
+            <div><dt>Places</dt><dd><a href="https://www.openbible.info/geo/" target="_blank" rel="noopener">OpenBible.info</a> Bible Geocoding Data, places and region shapes, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (some shapes from OpenStreetMap, ODbL)</dd></div>
+            <div><dt>Regions</dt><dd><a href="https://jcuenod.github.io/obbd/" target="_blank" rel="noopener">OBBD</a> periods and region names</dd></div>
+            <div><dt>Relief</dt><dd>NOAA ETOPO 2022, NASA SRTM</dd></div>
+            <div><dt>Water</dt><dd>Natural Earth</dd></div>
+          </dl>
+          <p>Places in a passage are sized by how characteristic they are of it, compared with the whole Bible.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+</main>
+
+<dialog class="dialog embed-dialog" id="embed-dialog" aria-labelledby="embed-title" aria-describedby="embed-subject">
+  <div class="dialog-head">
+    <h2 id="embed-title">Embed this map</h2>
+    <p id="embed-subject"></p>
+    <form method="dialog">
+      <button class="btn btn-ghost btn-icon btn-xs dialog-close" type="submit" title="Close" aria-label="Close">
+        <svg class="icon"><use href="#i-x"/></svg>
+      </button>
+    </form>
+  </div>
+  <div class="embed-body">
+    <div class="embed-preview" id="embed-preview">
+      <iframe id="embed-frame" title="Preview of the embedded map" tabindex="-1"></iframe>
+    </div>
+    <div class="embed-settings">
+      <fieldset class="embed-options">
+        <legend>Show</legend>
+        <label><input type="checkbox" value="passage"> Search and place list</label>
+        <label><input type="checkbox" value="period"> Period picker</label>
+        <label><input type="checkbox" value="legend"> Map key</label>
+        <label><input type="checkbox" value="zoom" checked> Zoom buttons</label>
+        <label><input type="checkbox" value="scale" checked> Distance scale</label>
+      </fieldset>
+      <fieldset class="embed-height">
+        <legend>Height</legend>
+        <div class="segmented">
+          <label><input type="radio" name="embed-height" value="400"><span>400</span></label>
+          <label><input type="radio" name="embed-height" value="520" checked><span>520</span></label>
+          <label><input type="radio" name="embed-height" value="640"><span>640 px</span></label>
+        </div>
+      </fieldset>
+      <details class="embed-clicks">
+        <summary>Clicks <span>for developers</span></summary>
+        <div class="field">
+          <label for="embed-region-links">Region names</label>
+          <select class="native-select" id="embed-region-links">
+            <option value="external">Link to the OBBD entry</option>
+            <option value="event">Send a message to the page</option>
+            <option value="none">Do nothing</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="embed-place-details">Places</label>
+          <select class="native-select" id="embed-place-details">
+            <option value="none">Show the name only</option>
+            <option value="popup">Show details</option>
+            <option value="event">Send a message to the page</option>
+          </select>
+        </div>
+        <p class="embed-note" id="embed-note" hidden></p>
+      </details>
+    </div>
+  </div>
+  <div class="copy-row">
+    <input id="embed-code" type="text" readonly spellcheck="false" aria-label="Embed code">
+    <button class="btn btn-primary" id="copy-embed" type="button">
+      <svg class="icon"><use href="#i-copy"/></svg> <span>Copy code</span>
+    </button>
+  </div>
+</dialog>
+</body>
+</html>

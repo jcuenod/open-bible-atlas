@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relief samples · Open Bible Atlas</title>
+<style>
+body{margin:0;background:#f4efe5;color:#2b2118;font:16px/1.5 "EB Garamond",Georgia,serif}
+main{max-width:1500px;margin:auto;padding:24px 16px 60px}
+h1{font-weight:500;margin:0 0 4px}p{margin:.2em 0 1em;max-width:70ch}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
+nav button{font:inherit;padding:4px 12px;border:1px solid #c9bba4;background:#fffaf1;border-radius:6px;cursor:pointer}
+nav button.on{background:#6b4a2f;color:#fff;border-color:#6b4a2f}
+label{font-size:.95rem;margin-left:8px}
+.frame{overflow:auto;border:1px solid #d8ccb8;border-radius:8px;background:#fff;max-height:82vh}
+.frame img{display:block;max-width:100%}.frame.full img{max-width:none}
+.cap{font-size:.9rem;color:#6a5a48;margin-top:6px}
+</style></head><body><main>
+<h1>Relief samples</h1>
+<p>Public-domain terrain (NOAA ETOPO 2022, NASA SRTM) and water (Natural Earth). The labelled versions add OBBD's Iron&nbsp;IIB region names and places from OpenBible.info (CC&nbsp;BY&nbsp;4.0). Click the image to switch between fit-to-width and actual size.</p>
+<nav id="tabs"></nav>
+<label><input type="checkbox" id="lbl" checked> labels</label>
+<div class="frame" id="frame"><img id="img" alt=""></div>
+<div class="cap" id="cap"></div>
+<script>
+const S=[
+ ["overview-atlas-merc","Overview · atlas tints · Web Mercator","ETOPO 2022 at 30″, vertical exaggeration 10×. This is the projection tiled web maps (Leaflet, MapLibre) use."],
+ ["overview-parchment-merc","Overview · parchment · Web Mercator","One paper tone; relief carried by shading alone."],
+ ["overview-atlas-lcc","Overview · atlas tints · Lambert conic","A print-atlas projection: Anatolia is no longer stretched relative to Egypt. Only practical with a custom (non-tiled) renderer such as D3."],
+ ["levant-atlas","Levant close-up · atlas tints","SRTM 1″ at ~2″ (≈60 m), vertical exaggeration 2.2×. Coast and lakes traced from the elevation data."],
+ ["levant-parchment","Levant close-up · parchment",""]];
+let cur=0;const $=s=>document.querySelector(s);
+function show(){const [f,t,c]=S[cur];$("#img").src=f+($("#lbl").checked?"-labels":"")+".png";$("#cap").textContent=c;
+ document.querySelectorAll("#tabs button").forEach((b,i)=>b.classList.toggle("on",i===cur))}
+S.forEach(([f,t],i)=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{cur=i;show()};$("#tabs").append(b)});
+$("#lbl").onchange=show;$("#frame").onclick=()=>$("#frame").classList.toggle("full");show();
+</script></main></body></html>
