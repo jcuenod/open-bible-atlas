@@ -120,7 +120,9 @@ any context. An iframe uses them automatically unless its URL specifies `embed=0
 
 Combine groups with commas. By default, the standalone atlas shows all groups and an embed
 shows zoom, reset, and the scale. Credits, touch gestures, and keyboard map navigation work with any set
-of controls. Mouse-wheel zoom is off in embeds so visitors can scroll the host page. `ref`
+of controls. Mouse-wheel zoom is off in embeds so visitors can scroll the host page; set
+`scrollZoom=1` (or tick **Scroll wheel zooms the map** in the embed dialog) to turn it on, or
+`scrollZoom=0` to turn it off in the standalone atlas. `ref`
 and `era` apply even when their controls are hidden. Serve the atlas at a URL your readers can reach.
 
 #### Map interactions

@@ -557,8 +557,8 @@ h1, h2, h3, p { margin: 0; }
 #embed-frame { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; }
 .embed-settings fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .embed-settings legend, .field > label { display: block; margin-bottom: .5rem; padding: 0; font-size: .8125rem; font-weight: 500; }
-.embed-options label { display: flex; align-items: center; gap: .5rem; padding-block: .1875rem; cursor: pointer; }
-.embed-options input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--primary); }
+.embed-options label, .embed-toggles label { display: flex; align-items: center; gap: .5rem; padding-block: .1875rem; cursor: pointer; }
+.embed-options input, .embed-toggles input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--primary); }
 .embed-height .segmented { display: flex; }
 .embed-height label { flex: 1; position: relative; }
 .embed-height input { position: absolute; opacity: 0; pointer-events: none; }

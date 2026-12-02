@@ -28,6 +28,8 @@ const controls = new Set(controlParam === null
 const has = name => controls.has(name);
 const regionLinks = actionMode("regionLinks", "external", ["external", "event", "none"]);
 const placeDetails = actionMode("placeDetails", embedded ? "none" : "popup", ["popup", "event", "none"]);
+// Off in embeds by default so the wheel scrolls the host page.
+const scrollZoom = qp.has("scrollZoom") ? qp.get("scrollZoom") !== "0" : !embedded;
 
 function actionMode(name, fallback, supported) {
   const value = qp.get(name);
@@ -127,7 +129,7 @@ function autoPeriod(q) {
 
 // ------------------------------------------------------------------ map
 const COVER = L.latLngBounds([[-40, -80], [72, 140]]);   // extent of the z3-6 tiles
-const map = L.map("map", { zoomControl: false, attributionControl: false, scrollWheelZoom: !embedded,
+const map = L.map("map", { zoomControl: false, attributionControl: false, scrollWheelZoom: scrollZoom,
   minZoom: 3, maxZoom: 12, zoomSnap: 1, // fractional zoom leaves hairline gaps between tiles
   maxBounds: COVER, maxBoundsViscosity: 1 });
 map.setView([33.5, 34.5], 6, { animate: false });
@@ -1706,6 +1708,7 @@ function embedUrl() {
   url.searchParams.set("controls", included.join(",") || "none");
   url.searchParams.set("regionLinks", $("#embed-region-links").value);
   url.searchParams.set("placeDetails", $("#embed-place-details").value);
+  $("#embed-scroll-zoom").checked ? url.searchParams.set("scrollZoom", "1") : url.searchParams.delete("scrollZoom");
   url.hash = "";
   return url.href;
 }
