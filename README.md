@@ -72,7 +72,16 @@ open as a sheet from the map's lower edge.
   or a passage is chosen. A region is drawn while its label is in view, so a distant one (Egypt,
   in Exod 19) doesn't cover the map.
 - **Context**: without a passage, confident settlements and mountains are labelled by
-  importance as space allows; with one, only a few well-known places remain, for orientation.
+  importance as space allows; with one, only a few well-known places remain, for orientation,
+  along with up to eight places named around the passage: in the rest of its chapters and in the
+  chapter either side, nearest first, however rarely the Bible mentions them and even where
+  uncertain (Mark 7 shows Mark 6's *Bethsaida?*). So Rev 2 shows Rev 3's Sardis, Philadelphia and
+  Laodicea. They keep the text's name, with the better-known site beneath (Hos 6 shows Hos 5's
+  Beth-aven, *at Bethel*). The very best-known places (Jerusalem, Samaria) keep their labels ahead
+  of these, and a passage that names no places gets none from the next chapter. Where the chapter
+  either side is the wrong company, `UNITS` in `site/app.js` lists the chapters read together: a
+  unit's chapters reach each other (Ps 43 shows Ps 42's Mount Hermon) but not beyond it, and the
+  book's other chapters stand alone. So far it lists psalms.
 - Passage labels appear where they fit, followed by region and context labels. Nearby passage
   places share a numbered marker until there is room to separate them. The shapes below the
   number indicate which kinds of places the marker contains. Hover or focus a marker to preview

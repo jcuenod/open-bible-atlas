@@ -103,6 +103,29 @@ function score(q) {
     p.s = p.a ? Math.max(p.a / nr > p.n / N ? g2(p.a, nr, p.n) : 0, .05) : 0;   // every mention counts a little
   }
 }
+// Chapters read together, for books where the chapter before or after is a poor guide to what
+// belongs with a passage. A book listed here is divided completely: its other chapters stand alone.
+const UNITS = {
+  Ps: [[1, 2], [9, 10], [42, 43], [111, 112], [113, 118], [120, 134], [146, 150]],
+};
+// The places named around a passage but not in it, each with how many chapters away: in the rest
+// of its own chapters (0) and in the chapter either side (1), but never beyond its unit. Rev 2 gets
+// Rev 3's Sardis, Philadelphia and Laodicea and Rev 1's Patmos. A passage that names no places
+// looks no further than its own chapters, so Ps 28 doesn't borrow Ps 29's, unless a unit joins it
+// to its neighbour: Ps 43 gets Ps 42's Mount Hermon.
+function around(q) {
+  const out = new Map(), units = UNITS[q.b], reach = REL.length || units ? 1 : 0;
+  const unit = c => !units ? [1, Infinity] : units.find(([a, b]) => a <= c && c <= b) ?? [c, c];
+  const c0 = Math.max(q.c1 - reach, unit(q.c1)[0]), c1 = Math.min(q.c2 + reach, unit(q.c2)[1]);
+  const from = key(q.b, c0, 0), to = key(q.b, c1, 999), chapter = r => Math.floor(r / 1e3) % 1e3;
+  for (const p of P) {
+    if (p.a) continue;
+    const before = p.refs[p.lo - 1], after = p.refs[p.hi];     // its mentions either side of the passage (score)
+    const d = Math.min(before >= from ? q.c1 - chapter(before) : Infinity, after <= to ? chapter(after) - q.c2 : Infinity);
+    if (d < Infinity) out.set(p, d);
+  }
+  return out;
+}
 
 // ------------------------------------------------------------------ periods
 const PER = D.periods;
@@ -227,6 +250,8 @@ function flightTime(center, zoom) {
   };
   return Math.min(Math.max(.55 * (r(1) - r(0)) / 1.42, .25), 1.2);
 }
+// Where fitBounds would put the map, to fly there instead (Leaflet's own, vendored, so stable)
+const boundsView = (bounds, options) => { const v = map._getBoundsCenterZoom(bounds, options); return [v.center, v.zoom]; };
 const safeCentre = () => { const S = safeRect(); return L.point((S.x0 + S.x1) / 2, (S.y0 + S.y1) / 2); };
 function overview() {
   const S = safeRect();
@@ -250,8 +275,6 @@ function closeNamePreview() {
   previewTarget = undefined;
   namePreview.remove();
 }
-// Where fitBounds would put the map, to fly there instead (Leaflet's own, vendored, so stable)
-const boundsView = (bounds, options) => { const v = map._getBoundsCenterZoom(bounds, options); return [v.center, v.zoom]; };
 
 function updateNamePreview(el, marker, content, title) {
   if (content) previews.set(el, { marker, content });
@@ -552,8 +575,12 @@ mapNode.style.setProperty("--region-action-size", `${REGION_ACTION_SIZE}px`);
 mapNode.style.setProperty("--region-action-gap", `${REGION_ACTION_GAP}px`);
 const CTX_CAP = { 4: 25, 5: 45, 6: 80, 7: 140, 8: 260 };            // browsing
 const QCTX_CAP = { 4: 8, 5: 10, 6: 14, 7: 18, 8: 24, 9: 30, 10: 40 };  // around a passage
+const NEAR_CAP = 8;                               // of them, places named around the passage
 
 let REL = [], CTXP = [], REGS = [], maxS = 1, querying = false, ntPeriod = false;
+// AROUND: place named around the passage -> chapters away (around). NEAR: the same under the names
+// they are drawn by, in the order they are placed.
+let AROUND = new Map(), NEAR = new Map();
 // pinned: a place found by name that the passage doesn't mention, drawn (with its river or region
 // highlighted) until another place is found or a passage looked up; closing its details keeps it.
 // hot: the place the list is pointing at. selected: the place whose details are open.
@@ -651,7 +678,7 @@ function style(p, rel) {
     const f = Math.sqrt(p.s / maxS);
     size = 13 + 6.5 * f; r = 3 + 5.5 * f; cls.push("rel");
   } else {
-    const n = imp(p);
+    const n = Math.max(imp(p), NEAR.has(p) ? 20 : 0);   // a place named near the passage: no smaller than mid-size
     [size, r] = n >= 100 ? [16, 4] : n >= 20 ? [14, 3.2] : [12.5, 2.5];
     if (querying) { size -= 1.5; r -= .5; cls.push("ctx"); }
   }
@@ -748,7 +775,9 @@ function relayout() {
     if (!onscreen(pt) || (!rel && covered(pt))) return false;
     const st = style(p, rel), hasMark = p.k !== "R";
     if (members.length > 1) st.text = spot ? spotName(spot) : locationName(members);
-    const note = rel === true && !spot ? siteNote(members) : "", noteSize = Math.round(st.size * .72);
+    // a place named around the passage, like one named in it, says where it is: Hos 5's Beth-aven, "at Bethel"
+    const aside = !rel && NEAR.has(p) && IDENT[p.site]?.[0] !== p.name;
+    const note = (rel === true && !spot) || aside ? siteNote(members) : "", noteSize = Math.round(st.size * .72);
     const mark = hasMark ? markBox(pt, st.r) : null;
     if (!rel && mark && !free(mark)) return false;
     const w = Math.max(measure(st.text, st.font, st.track), note ? measure(note, `italic ${noteSize}px "EB Garamond"`) : 0);
@@ -819,7 +848,13 @@ function relayout() {
   const area = (S.x1 - S.x0) * (S.y1 - S.y0);
   const cap = querying ? Math.min(QCTX_CAP[z] ?? 50, Math.max(5, Math.floor(area / 15500)))
     : (CTX_CAP[z] ?? 400);
-  for (const p of CTXP) { if (n >= cap) break; if (p !== pin && place(p, false)) n++; }
+  // Around a passage the largest names go first, then up to NEAR_CAP of the places named around
+  // it, then the rest (among them the well-known places named around it that the cap left out).
+  let i = 0, near = 0;
+  const tried = new Set([pin]), context = p => !tried.has(p) && tried.add(p) && place(p, false);
+  for (; i < CTXP.length && n < cap && imp(CTXP[i]) >= 100; i++) if (context(CTXP[i])) n++;
+  for (const p of NEAR.keys()) { if (n >= cap || near >= NEAR_CAP) break; if (context(p)) { n++; near++; } }
+  for (; i < CTXP.length && n < cap; i++) if (context(CTXP[i])) n++;
   for (const [key, entry] of markers) {
     if (visible.has(key)) continue;
     if (entry.marker.getElement() === previewTarget) closeNamePreview();
@@ -1218,9 +1253,21 @@ function fitPeriod() {
 function updatePeriod() {
   const p = setPeriod();
   ntPeriod = p.id === "roman";
-  // Context is ranked for the period's testament. Alongside a passage, keep only prominent places.
-  CTXP = P.filter(x => !x.a && !x.vague && (x.k === "S" || x.k === "M") && x.conf >= 500 && (!q || imp(x) >= 8))
-    .sort((a, b) => imp(b) - imp(a));
+  // Context is ranked for the period's testament; alongside a passage only prominent, confidently
+  // located places remain. The places named around the passage are ranked apart: nearest in the
+  // text first, then best known, uncertain ones too (marked "?", as Mark 6's Bethsaida is for
+  // Mark 7). Each keeps the text's name, its better-known site noted beneath (place), except that
+  // a namesake on a known place's spot is left to the known place.
+  const context = x => !x.a && !x.vague && (x.k === "S" || x.k === "M");
+  CTXP = P.filter(x => context(x) && x.conf >= 500 && (!q || imp(x) >= 8)).sort((a, b) => imp(b) - imp(a));
+  const known = new Map(), near = new Map();
+  for (const x of CTXP) if (!known.has(locKey(x))) known.set(locKey(x), x);
+  for (const [x, d] of AROUND) {
+    if (!context(x)) continue;
+    const k = known.get(locKey(x)), y = k?.name === x.name ? k : x;
+    near.set(y, Math.min(d, near.get(y) ?? d));
+  }
+  NEAR = new Map([...near].sort(([a, d], [b, e]) => d - e || imp(b) - imp(a)));
   const url = viewUrl();
   if (location.protocol !== "file:" && url.href !== location.href) history.replaceState(null, "", url);
   scheduleLayout();
@@ -1431,7 +1478,8 @@ function setPassage(next, typed = "") {
     score(q);
     REL = P.filter(x => x.a).sort((a, b) => b.s - a.s);
     maxS = REL.length ? REL[0].s : 1;
-  } else { P.forEach(x => { x.a = 0; x.s = 0; }); REL = []; }
+    AROUND = around(q);
+  } else { P.forEach(x => { x.a = 0; x.s = 0; }); REL = []; AROUND = new Map(); }
   map.closePopup();
   renderPlaces();
   if (!REL.length || !had) setSheet(!REL.length, true);
