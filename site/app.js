@@ -190,10 +190,42 @@ function fitOptions({ pad, ...options } = {}) {
   return { paddingTopLeft: [S.x0 + px, S.y0 + py], paddingBottomRight: [sz.x - S.x1 + px, sz.y - S.y1 + py], animate: false, ...options };
 }
 // Centre a point in the safe area rather than in the whole map.
-function safeView(latLng, zoom) {
+function safeCentreOf(latLng, zoom) {
   const sz = map.getSize(), S = safeRect(sz);
   const shift = L.point((S.x0 + S.x1 - sz.x) / 2, (S.y0 + S.y1 - sz.y) / 2);
-  map.setView(map.unproject(map.project(latLng, zoom).subtract(shift), zoom), zoom, { animate: false });
+  return map.unproject(map.project(latLng, zoom).subtract(shift), zoom);
+}
+function safeView(latLng, zoom) {
+  map.setView(safeCentreOf(latLng, zoom), zoom, { animate: false });
+}
+
+// Going to a place, the map flies there: out far enough to take in where it was and where it's
+// going, across, and back in, so the move shows how far the new place is and which way. then()
+// runs on arrival, unless something else (a drag, another move) has taken over. With reduced
+// motion it jumps.
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let flight = 0, flying = false;
+function travel(center, zoom, then) {
+  const id = ++flight;
+  map.closePopup();                               // the details of the place being left
+  if (still.matches) { map.setView(center, zoom, { animate: false }); then?.(); return; }
+  const to = map.project(center, zoom);
+  map.once("moveend", () => {
+    if (id === flight && map.getZoom() === zoom && map.project(map.getCenter(), zoom).distanceTo(to) < 2) then?.();
+  });
+  flying = true;
+  map.flyTo(center, zoom, { duration: flightTime(center, zoom) });
+}
+map.on("moveend", () => { flying = false; });
+// Leaflet's own timing (Van Wijk and Nuij's path length), capped so a long way doesn't drag
+function flightTime(center, zoom) {
+  const w0 = Math.max(map.getSize().x, map.getSize().y), w1 = w0 * map.getZoomScale(map.getZoom(), zoom);
+  const u1 = map.project(center).distanceTo(map.project(map.getCenter())) || 1, rho2 = 1.42 ** 2;
+  const r = i => {
+    const b = (w1 * w1 - w0 * w0 + (i ? -1 : 1) * rho2 * rho2 * u1 * u1) / (2 * (i ? w1 : w0) * rho2 * u1);
+    return Math.log(Math.max(Math.sqrt(b * b + 1) - b, 1e-9));
+  };
+  return Math.min(Math.max(.55 * (r(1) - r(0)) / 1.42, .25), 1.2);
 }
 const safeCentre = () => { const S = safeRect(); return L.point((S.x0 + S.x1) / 2, (S.y0 + S.y1) / 2); };
 function overview() {
@@ -218,6 +250,8 @@ function closeNamePreview() {
   previewTarget = undefined;
   namePreview.remove();
 }
+// Where fitBounds would put the map, to fly there instead (Leaflet's own, vendored, so stable)
+const boundsView = (bounds, options) => { const v = map._getBoundsCenterZoom(bounds, options); return [v.center, v.zoom]; };
 
 function updateNamePreview(el, marker, content, title) {
   if (content) previews.set(el, { marker, content });
@@ -879,7 +913,7 @@ function edgePointers(S, covered, free, placed, draw) {
         title: `Show ${label}, ${dist} away`,
         activate: () => {
           const view = L.latLngBounds(map.containerPointToLatLng([S.x0, S.y1]), map.containerPointToLatLng([S.x1, S.y0]));
-          map.fitBounds(view.extend([p.lat, p.lon]), fitOptions({ pad: 28 }));
+          travel(...boundsView(view.extend([p.lat, p.lon]), fitOptions({ pad: 28 })));
         },
       }, members);
       placed.push(box);
@@ -1096,7 +1130,7 @@ function frame(H) {
 // The least zoom (from the current one) at which a passage place has a marker of its own rather
 // than a share of a numbered one, so choosing it from the list shows the place itself.
 function ownMarkerZoom(p) {
-  const from = map.getZoom(), cap = Math.max(from, DETAIL.contains([p.lat, p.lon]) ? 12 : 10);
+  const from = keptZoom(p), cap = Math.max(from, DETAIL.contains([p.lat, p.lon]) ? 12 : 10);
   if (!p.a || p.vague) return from;
   for (let z = from; z < cap; z++) {
     const groups = groupPassagePlaces(() => false, x => map.project([x.lat, x.lon], z));
@@ -1105,11 +1139,17 @@ function ownMarkerZoom(p) {
   return cap;
 }
 
-// Bring a place into the safe area if it isn't comfortably inside it already.
-function reveal(p, minZoom = 0) {
+// The zoom kept going to a place: the current one, except that away from the Levant's detailed
+// relief it comes out to the base tiles' finest (rather than show them upscaled).
+const keptZoom = p => Math.min(map.getZoom(), DETAIL.contains([p.lat, p.lon]) ? Infinity : 8);
+
+// Bring a place into the safe area if it isn't comfortably inside it already; then() once it is.
+function reveal(p, minZoom = 0, then) {
   measureInsets();
-  const S = safeRect(), pt = map.latLngToContainerPoint([p.lat, p.lon]), m = 40, zoom = Math.max(map.getZoom(), minZoom);
-  if (zoom !== map.getZoom() || pt.x < S.x0 + m || pt.x > S.x1 - m || pt.y < S.y0 + m || pt.y > S.y1 - m) safeView([p.lat, p.lon], zoom);
+  const S = safeRect(), pt = map.latLngToContainerPoint([p.lat, p.lon]), m = 40, zoom = Math.max(keptZoom(p), minZoom);
+  if (flying || zoom !== map.getZoom() || pt.x < S.x0 + m || pt.x > S.x1 - m || pt.y < S.y0 + m || pt.y > S.y1 - m) {
+    travel(safeCentreOf([p.lat, p.lon], zoom), zoom, then);
+  } else { flight++; then?.(); }
 }
 
 // ------------------------------------------------------------------ state
@@ -1302,9 +1342,13 @@ function setHot(p, onMap = false) {
 
 function goToPlace(p, trigger) {
   if (narrow.matches) { setSheet(false, true); hot = null; }
-  reveal(p, ownMarkerZoom(p));
-  if (placeDetails !== "none") selectPlace(p, trigger);
-  else { selected = p; syncSelection(); }
+  const open = () => {
+    if (placeDetails !== "none") selectPlace(p, trigger);
+    else { selected = p; syncSelection(); }
+  };
+  // a river or region is framed whole, zooming out if need be, not just brought into view
+  if (p.area) frameShape(p, open);
+  else reveal(p, ownMarkerZoom(p), open);
 }
 
 placesList.addEventListener("click", e => {
@@ -1500,22 +1544,29 @@ function resetField() {
 }
 
 // Frame a river's or region's whole shape, leaving room beside it for its details on a wide map.
-function frameShape(p) {
+// A shape already wholly in view, and not much smaller than framing it would make it, stays put.
+function frameShape(p, then) {
   measureInsets();
   const bounds = overlay(p.area, p).bounds, S = safeRect();
   const options = fitOptions({ maxZoom: DETAIL.contains(bounds.getCenter()) ? 10 : 8 });
   if (S.x1 - S.x0 > 720) options.paddingBottomRight = [options.paddingBottomRight[0] + 300, options.paddingBottomRight[1]];
-  map.fitBounds(bounds, options);
+  const [center, zoom] = boundsView(bounds, options);
+  const nw = map.latLngToContainerPoint(bounds.getNorthWest()), se = map.latLngToContainerPoint(bounds.getSouthEast());
+  const inView = nw.x >= S.x0 && nw.y >= S.y0 && se.x <= S.x1 && se.y <= S.y1;
+  if (!flying && inView && map.getZoom() >= zoom - 1) { flight++; then?.(); }
+  else travel(center, zoom, then);
 }
 
 function choosePlace(p) {
   pinned = p.a ? null : p;
   selected = null;
-  if (p.area) frameShape(p);
-  else reveal(p, Math.max(DETAIL.contains([p.lat, p.lon]) ? 9 : 7, ownMarkerZoom(p)));
+  const open = () => {
+    if (placeDetails !== "none") selectPlace(p, ref);
+    else { selected = p; syncSelection(); }
+  };
   scheduleLayout();
-  if (placeDetails !== "none") selectPlace(p, ref);
-  else { selected = p; syncSelection(); }
+  if (p.area) frameShape(p, open);
+  else reveal(p, Math.max(DETAIL.contains([p.lat, p.lon]) ? 9 : 7, ownMarkerZoom(p)), open);
 }
 
 function choose(item) {
